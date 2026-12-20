@@ -1,0 +1,56 @@
+#!/bin/bash
+
+# অ্যাপের বিবরণ (প্রয়োজনে পরিবর্তন করতে পারেন)
+ZIP_FILE="JARVIS_HTML_to_APK.zip"
+PROJECT_DIR="jarvis_app"
+APP_NAME="JARVIS"
+APP_ID="com.jarvis.assistant"
+
+echo "=== JARVIS HTML to APK কনভার্সন শুরু হচ্ছে ==="
+
+# ১. প্রয়োজনীয় টুলস চেক করা
+command -v node >/dev/null 2>&1 || { echo >&2 "Node.js ইনস্টল করা নেই। দয়া করে আগে Node.js ইনস্টল করুন।"; exit 1; }
+command -v unzip >/dev/null 2>&1 || { echo >&2 "unzip ইনস্টল করা নেই। দয়া করে আগে unzip ইনস্টল করুন।"; exit 1; }
+
+# ২. প্রজেক্ট ফোল্ডার তৈরি এবং ZIP আনজিপ করা
+mkdir -p "$PROJECT_DIR/www"
+if [ -f "$ZIP_FILE" ]; then
+    echo "[1/5] $ZIP_FILE আনজিপ করা হচ্ছে..."
+    unzip -o "$ZIP_FILE" -d "$PROJECT_DIR/www/"
+else
+    echo "ত্রুটি: $ZIP_FILE ফাইলটি এই ফোল্ডারে পাওয়া যায়নি!"
+    exit 1
+fi
+
+cd "$PROJECT_DIR" || exit
+
+# ৩. Node.js এবং Capacitor সেটআপ করা
+echo "[2/5] Capacitor প্রজেক্ট ইনিশিয়ালাইজ করা হচ্ছে..."
+npm init -y > /dev/null 2>&1
+npm install @capacitor/core @capacitor/cli @capacitor/android
+
+echo "[3/5] Capacitor কনফিগারেশন তৈরি করা হচ্ছে..."
+npx cap init "$APP_NAME" "$APP_ID" --web-dir="www"
+
+# ৪. Android প্ল্যাটফর্ম যুক্ত করা
+echo "[4/5] Android প্ল্যাটফর্ম যুক্ত করা হচ্ছে..."
+npx cap add android
+npx cap sync
+
+# ৫. Debug APK বিল্ড করা (Android SDK/Gradle ইনস্টল থাকলে)
+echo "[5/5] APK বিল্ড করার চেষ্টা করা হচ্ছে..."
+if [ -d "android" ]; then
+    cd android || exit
+    if [ -f "./gradlew" ]; then
+        chmod +x ./gradlew
+        ./gradlew assembleDebug
+        echo "=================================================="
+        echo "সফল হয়েছে! আপনার APK ফাইলটি নিচে পাওয়া যাবে:"
+        echo "$PROJECT_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
+        echo "=================================================="
+    else
+        echo "gradlew পাওয়া যায়নি। Android Studio দিয়ে '$PROJECT_DIR/android' ফোল্ডারটি ওপেন করে APK বিল্ড করুন।"
+    fi
+else
+    echo "Android ফোল্ডার তৈরি হয়নি।"
+fi
